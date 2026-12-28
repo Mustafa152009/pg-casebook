@@ -1,0 +1,60 @@
+{
+  "setup": ["setup.sql"],
+  "cases": [
+    {
+      "name": "Orchid sees its own order only",
+      "role": "shop_user", "claims": {"shop": "orchid"},
+      "sql": "SELECT id, state FROM orders ORDER BY id",
+      "expect": {"rows": [{"id": 1, "state": "new"}]}
+    },
+    {
+      "name": "Cedar sees the other order",
+      "role": "shop_user", "claims": {"shop": "cedar"},
+      "sql": "SELECT id FROM orders ORDER BY id",
+      "expect": {"rows": [{"id": 2}]}
+    },
+    {
+      "name": "Missing shop claim returns an empty result",
+      "role": "shop_user",
+      "sql": "SELECT id FROM orders",
+      "expect": {"rows": []}
+    },
+    {
+      "name": "Orchid can update its own order",
+      "role": "shop_user", "claims": {"shop": "orchid"},
+      "sql": "UPDATE orders SET state = $1 WHERE id = $2 RETURNING state",
+      "params": ["ready", 1],
+      "expect": {"rows": [{"state": "ready"}]}
+    },
+    {
+      "name": "The next case starts with the original state",
+      "role": "shop_user", "claims": {"shop": "orchid"},
+      "sql": "SELECT state FROM orders WHERE id = 1",
+      "expect": {"rows": [{"state": "new"}]}
+    },
+    {
+      "name": "Orchid cannot delete a Cedar order",
+      "role": "shop_user", "claims": {"shop": "orchid"},
+      "sql": "DELETE FROM orders WHERE id = 2",
+      "expect": {"affected": 0}
+    },
+    {
+      "name": "Orchid can create an order for itself",
+      "role": "shop_user", "claims": {"shop": "orchid"},
+      "sql": "INSERT INTO orders (shop, state) VALUES ('orchid', 'new') RETURNING id",
+      "expect": {"rows": [{"id": 3}]}
+    },
+    {
+      "name": "Orchid cannot create an order for Cedar",
+      "role": "shop_user", "claims": {"shop": "orchid"},
+      "sql": "INSERT INTO orders (shop, state) VALUES ('cedar', 'new')",
+      "expect": {"error": "42501"}
+    },
+    {
+      "name": "Guest lacks table privileges",
+      "role": "guest",
+      "sql": "SELECT id FROM orders",
+      "expect": {"error": "42501"}
+    }
+  ]
+}
